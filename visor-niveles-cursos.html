@@ -34,6 +34,12 @@ h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.2px}
  border-radius:8px;padding:6px 11px;font-size:12.5px;cursor:pointer;font-family:inherit}
 .btn:hover{background:var(--plane)}
 .btn.pri{background:var(--s1);color:#fff;border-color:transparent}
+.dlbox{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin:0 0 16px;padding:16px 18px;border:1px solid var(--border);border-left:4px solid var(--s1);border-radius:10px;background:color-mix(in srgb,var(--s1) 7%,var(--surface-1))}
+.dlbox .dlt{flex:1 1 260px;display:flex;flex-direction:column;gap:3px}
+.dlbox .dlt b{font-size:15px;color:var(--text-primary)} .dlbox .dlt span{font-size:12.5px;color:var(--text-secondary)}
+.dlbox .dlb{display:flex;flex-wrap:wrap;gap:10px}
+.btn.big{font-size:14px;font-weight:600;padding:10px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border-radius:9px}
+.btn.big small{font-size:11px;font-weight:400;opacity:.85}
 .mespick{display:flex;align-items:center;gap:6px;background:var(--plane);border:1px solid var(--border);
  border-radius:9px;padding:3px 5px 3px 11px;flex-basis:100%;overflow-x:auto}
 .mespick #mesBtns{display:flex;gap:2px}
@@ -151,7 +157,7 @@ dialog p,dialog li{font-size:13px;color:var(--text-secondary);line-height:1.55}
 .metodo h4{margin:0 0 6px;font-size:13px;font-weight:650;color:var(--text-primary)}
 .metodo p{margin:0 0 7px;font-size:12.5px}
 @media print{
-  header,nav,.btn,.fbar,#tt{display:none!important}
+  header,nav,.btn,.fbar,.dlbox,#tt{display:none!important}
   body{background:#fff;color:#000}
   .wrap{max-width:none;padding:0}
   .card{break-inside:avoid;border:1px solid #ddd;box-shadow:none}
@@ -417,7 +423,11 @@ function panorama(){
   if(FP.comuna) chips.push(`<span class="fchip" data-clr="comuna">${esc(FP.comuna)} ✕</span>`);
   if(FP.curso) chips.push(`<span class="fchip" data-clr="curso">${esc(FP.curso)} ✕</span>`);
 
-  document.getElementById('pan').innerHTML=banner(m)+
+  document.getElementById('pan').innerHTML=banner(m)+`
+  <div class="dlbox"><div class="dlt"><b>⬇ Descargar matrícula por establecimiento</b>
+    <span>Tabla lista para usar en Excel, sin tablas dinámicas: una fila por establecimiento.</span></div>
+    <div class="dlb"><button class="btn pri big" id="expEstSerie">Todos los meses<small>matrícula y % asistencia por mes · ${MESES.length} periodos</small></button>
+    <button class="btn big" id="expEst">Solo ${esc(mesLL(m))}<small>cursos, niveles, matrícula, asistencia${activo?' · con el filtro activo':''}</small></button></div></div>`+
   (activo?`<div class="fbar"><b style="color:var(--text-primary)">Filtrando el panorama:</b> ${chips.join(' ')}
      <span style="flex:1"></span>
      <span>${nf(U.length)} de ${nf(U0.length)} cursos · ${nf(sum(U,r=>r.mat))} de ${nf(sum(U0,r=>r.mat))} alumnos</span>
@@ -471,9 +481,7 @@ function panorama(){
         <td class="num">${pf(e.pct)}</td>
         <td>${e.grupos.map(g=>`<span class="pill nt" style="background:color-mix(in srgb,${col(g)} 18%,transparent)">${g}</span>`).join(' ')}</td></tr>`).join('')}
     </tbody></table></div>
-    <p style="margin-top:12px"><button class="btn" id="expEst">Descargar resumen por establecimiento (CSV)</button>
-      <button class="btn" id="expEstSerie">Descargar matrícula por establecimiento, todos los meses (CSV)</button></p>
-    <p class="hint">La segunda descarga trae una fila por establecimiento y una columna de matrícula final por cada mes declarado (sin duplicados, todos los cursos), más el % de asistencia del mes. No aplica los filtros de esta pestaña.</p>
+    
   </div>`;
 
   /* --- barras apiladas por comuna --- */
