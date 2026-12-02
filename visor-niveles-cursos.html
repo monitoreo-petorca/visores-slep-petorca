@@ -471,7 +471,9 @@ function panorama(){
         <td class="num">${pf(e.pct)}</td>
         <td>${e.grupos.map(g=>`<span class="pill nt" style="background:color-mix(in srgb,${col(g)} 18%,transparent)">${g}</span>`).join(' ')}</td></tr>`).join('')}
     </tbody></table></div>
-    <p style="margin-top:12px"><button class="btn" id="expEst">Descargar resumen por establecimiento (CSV)</button></p>
+    <p style="margin-top:12px"><button class="btn" id="expEst">Descargar resumen por establecimiento (CSV)</button>
+      <button class="btn" id="expEstSerie">Descargar matrícula por establecimiento, todos los meses (CSV)</button></p>
+    <p class="hint">La segunda descarga trae una fila por establecimiento y una columna de matrícula final por cada mes declarado (sin duplicados, todos los cursos), más el % de asistencia del mes. No aplica los filtros de esta pestaña.</p>
   </div>`;
 
   /* --- barras apiladas por comuna --- */
@@ -501,6 +503,16 @@ function panorama(){
   document.querySelectorAll('#pan .fchip[data-clr]').forEach(el=>el.onclick=()=>{FP[el.dataset.clr]=null;panorama();});
   const fc=document.getElementById('fclear'); if(fc) fc.onclick=fpClear;
 
+  document.getElementById('expEstSerie').onclick=()=>{
+    const ms=MESES.slice().sort((a,b)=>a.p-b.p);
+    const agg={}; ms.forEach(x=>estAgg(x.p).forEach(e=>{agg[e.rbd]=agg[e.rbd]||{};agg[e.rbd][x.p]=e;}));
+    const fx=v=>v==null?'':v.toFixed(2).replace('.',',');
+    csv([
+      ['RBD','RBD-DV','Establecimiento','Comuna','Area','Tipo',...ms.map(x=>'Matricula '+x.ll),...ms.map(x=>'% Asistencia '+x.ll)],
+      ...ESTL.slice().sort((a,b)=>a.comuna.localeCompare(b.comuna)||a.nombre.localeCompare(b.nombre)).map(e=>{const g=agg[e.rbd]||{};
+        return [e.rbd,e.rbd_dv,e.nombre,e.comuna,e.area,e.tipoest,
+          ...ms.map(x=>g[x.p]?g[x.p].mat:''),...ms.map(x=>g[x.p]?fx(g[x.p].pct):'')];})
+    ],'matricula_por_establecimiento_'+mesLL(ms[ms.length-1].p).toLowerCase().replace(' ','')+'.csv');};
   document.getElementById('expEst').onclick=()=>csv([
     ['Mes','Filtro aplicado','RBD','RBD-DV','Establecimiento','Comuna','Area','Tipo','ATP','Microcentro','Unidocente','Cursos','Niveles','Matricula final','Asistencia prom','% Asistencia','Dias trabajados','Cursos NO habilitados','Matricula NO habilitada','Grupos'],
     ...EA.map(e=>[mesLL(m),
@@ -872,7 +884,7 @@ function evolucion(){
     ...ROWS.slice().sort((a,b)=>a.p-b.p||a.comuna.localeCompare(b.comuna)||a.nombre.localeCompare(b.nombre)||a.co-b.co||a.letra.localeCompare(b.letra))
       .map(r=>[mesLL(r.p),mesPago(r.p),r.rbd,r.nombre,r.comuna,r.area,r.grupo,r.cod,r.te,r.curso,r.letra,r.hab,r.mat,r.dias,
         r.asist.toFixed(4).replace('.',','),r.pct==null?'':r.pct.toFixed(2).replace('.',','),JN[r.jn],JE[r.je],r.dup?'SI':''])
-  ],'serie_cursos_dic2025_junio2026.csv');
+  ],'serie_cursos_dic2025_'+mesLL(MESES[MESES.length-1].p).toLowerCase().replace(' ','')+'.csv');
   document.querySelectorAll('#evo .kpi[data-tip]').forEach(el=>bindTip(el,el.dataset.tip));
   comparar2025();
 }
