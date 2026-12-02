@@ -213,6 +213,7 @@
   .jjest.ok{background:#e3f4ea;color:#1a7f4b}.jjest.bad{background:#fbe5e1;color:#b03a2e}.jjest.mid{background:#fdf1d6;color:#8a5a00}
   :root[data-theme="dark"] .jjest.ok{background:#173d29;color:#7fd6a3} :root[data-theme="dark"] .jjest.bad{background:#4a1f1a;color:#f0a59a} :root[data-theme="dark"] .jjest.mid{background:#4a3a12;color:#f3cf7a}
   :root[data-theme="dark"] .jjdif.pos{color:#7fd6a3} :root[data-theme="dark"] .jjdif.neg{color:#f0a59a}
+  #tbPivMetBox[hidden]{display:none}
   .jjh4{margin:16px 0 0;font-size:13px;color:var(--ink2)}
   table.jj th.sortable{cursor:pointer;user-select:none} table.jj th.sortable:hover{color:var(--blue)}
   #matTbl{max-height:460px;overflow:auto;border:1px solid var(--bd);border-radius:10px}
@@ -1606,13 +1607,16 @@ const TB_DIMS = [
     ['comuna','Comuna'],
     ['area',  'Área (Urbano/Rural)'],
     ['tipo',  'Tipo de establecimiento'],
-    ['micro', 'Microcentro'],
+    ['micro', 'Microcentro','ee'],
   ]},
   {g:'Personas', items:[
-    ['esc',  'Estamento'],
-    ['fgrp', 'Tipo de función (SIGE)'],
-    ['func', 'Función específica (SIGE)'],
-    ['tramo','Tramo de la Carrera Docente'],
+    ['esc',  'Estamento','ee'],
+    ['fgrp', 'Tipo de función (SIGE)','ee'],
+    ['func', 'Función específica (SIGE)','ee'],
+    ['tramo','Tramo de la Carrera Docente','ee'],
+    ['cargo','Cargo en el jardín (maestro)','jj'],
+    ['tcont','Tipo de contrato'],
+    ['remd', 'Condición (base / reemplazo)'],
     ['sexo', 'Sexo'],
   ]},
   {g:'Tiempo', items:[
@@ -1627,17 +1631,31 @@ const TB_METS = [
     ['jce','JCE (44 h)'],
   ]},
   {g:'Estamento', items:[
-    ['doc','Docentes'],
-    ['asi','Asistentes de la educación'],
-    ['cdt','Código del Trabajo'],
+    ['doc','Docentes','ee'],
+    ['asi','Asistentes de la educación','ee'],
+    ['cdt','Código del Trabajo','all'],
+  ]},
+  {g:'Jardines VTF · cargo (personas)', items:[
+    ['jedu','Educadoras de párvulos','jj'],
+    ['jdir','Directoras de jardín','jj'],
+    ['jtec','Técnicas en párvulos','jj'],
+    ['jaux','Auxiliares','jj'],
+    ['jotr','Otros cargos (prof./adm.)','jj'],
+  ]},
+  {g:'Tipo de contrato (nombramientos)', items:[
+    ['ctit','Titular','ee'],
+    ['ccon','Contrata','ee'],
+    ['cind','Indefinido'],
+    ['cpf','Plazo fijo'],
+    ['crem','Reemplazo'],
   ]},
   {g:'Detalle', items:[
     ['jprom','Jornada promedio (h)'],
     ['rem','Nombramientos de reemplazo'],
     ['remper','Personas en reemplazo'],
-    ['brpt','Docentes con BRP título'],
-    ['brpm','Docentes con BRP mención'],
-    ['bien','Bienios promedio (docentes)'],
+    ['brpt','Docentes con BRP título','ee'],
+    ['brpm','Docentes con BRP mención','ee'],
+    ['bien','Bienios promedio (docentes)','ee'],
     ['muj','Mujeres'],
     ['hom','Hombres'],
     ['pmuj','% mujeres'],
@@ -1658,14 +1676,17 @@ function tbDimValue(r, d){
   if(d==='func')  return M.func[r[C.FUNC]];
   if(d==='sexo')  return M.sexo[r[C.SEXO]];
   if(d==='tramo') return r[C.TRAMO]==null ? '(no aplica)' : PUB.tramo_label[PUB.tramo_order[r[C.TRAMO]]];
+  if(d==='cargo') return r[C.ESC]===2 ? jjCargo(r[C.FUNC]) : '(no es jardín VTF)';
+  if(d==='tcont') return M.tcont[r[C.TCONT]] || '(sin dato)';
+  if(d==='remd')  return r[C.REM]===1 ? 'Reemplazo' : 'Base';
   const e=EST[r[C.EST]];
   if(d==='rbd')   return e.rbd;
   return e[d];
 }
 function tbDimCols(d){
-  if(d==='rbd') return ['RBD','Establecimiento'];
+  if(d==='rbd') return ['RBD', F.univ==='jj'?'Jardín':'Establecimiento'];
   const lbl={comuna:'Comuna',area:'Área',tipo:'Tipo de establecimiento',micro:'Microcentro',
-    esc:'Estamento',fgrp:'Tipo de función',func:'Función específica',tramo:'Tramo',sexo:'Sexo',mes:'Mes'};
+    esc:'Estamento',fgrp:'Tipo de función',func:'Función específica',tramo:'Tramo',sexo:'Sexo',mes:'Mes',cargo:'Cargo (jardín)',tcont:'Tipo de contrato',remd:'Condición'};
   return [lbl[d]||d];
 }
 function tbDimCells(d,v){
@@ -1680,7 +1701,7 @@ TB_METS.forEach(g=>g.items.forEach(([k,l])=>TB_MET_LBL[k]=l));
 
 /* ---- cálculo ---- */
 function tbNuevo(v){ return {vals:v, per:new Set(), n:0, horas:0, doc:new Set(), asi:new Set(), cdt:new Set(),
-  rem:0, remper:new Set(), brpt:new Set(), brpm:new Set(), bien:new Map(), muj:new Set(), hom:new Set()}; }
+  rem:0, remper:new Set(), brpt:new Set(), brpm:new Set(), bien:new Map(), muj:new Set(), hom:new Set(), jc:{}, tc:[0,0,0,0,0,0]}; }
 function tbSumar(a,r){
   const rut=r[C.RUT];
   a.per.add(rut); a.n++; a.horas+=r[C.JORN];
@@ -1690,6 +1711,8 @@ function tbSumar(a,r){
   if(r[C.BRPM]) a.brpm.add(rut);
   if(r[C.ESC]===0 && r[C.BIENIO]!=null){ const p=a.bien.get(rut); if(p==null||r[C.BIENIO]>p) a.bien.set(rut,r[C.BIENIO]); }
   (r[C.SEXO]===0?a.muj:a.hom).add(rut);
+  if(r[C.ESC]===2){ const c=jjCargo(r[C.FUNC]); (a.jc[c]=a.jc[c]||new Set()).add(rut); }
+  if(r[C.TCONT]!=null) a.tc[r[C.TCONT]]++;
 }
 function tbVal(a,m){
   if(!a) return 0;
@@ -1710,6 +1733,13 @@ function tbVal(a,m){
                        return Math.round(s/a.bien.size*100)/100; }
     case 'muj':      return a.muj.size;
     case 'hom':      return a.hom.size;
+    case 'jedu': return a.jc['Educadoras']?a.jc['Educadoras'].size:0;
+    case 'jdir': return a.jc['Directoras']?a.jc['Directoras'].size:0;
+    case 'jtec': return a.jc['Técnicas']?a.jc['Técnicas'].size:0;
+    case 'jaux': return a.jc['Auxiliares']?a.jc['Auxiliares'].size:0;
+    case 'jotr': return a.jc['Otros (prof./adm.)']?a.jc['Otros (prof./adm.)'].size:0;
+    case 'ctit': return a.tc[0]; case 'ccon': return a.tc[1]; case 'cind': return a.tc[2];
+    case 'cpf':  return a.tc[3]; case 'crem': return a.tc[4];
     case 'pmuj':     { const t=a.muj.size+a.hom.size; return t? Math.round(a.muj.size/t*1000)/10 : null; }
   }
   return null;
@@ -1723,6 +1753,7 @@ function tbFiltered(){
     if(!fn.has(r[C.FUNC])) continue;
     if(mesSel!=='' && r[C.MES]!==+mesSel) continue;
     if(TBS.rem==='sin' && r[C.REM]===1) continue;
+    if(TBS.rem==='solo' && r[C.REM]!==1) continue;
     out.push(r);
   }
   return {rows:out, mesLbl: mesSel===''? 'todos los meses' : M.meses[+mesSel]};
@@ -1822,6 +1853,7 @@ function tbFichaTecnica(m){
   const funcs = fn.size===M.func.length ? 'todas' : M.func.filter((_,i)=>fn.has(i)).join(' · ');
   return [['Visor','Resumen dotación · SLEP Petorca'],['Generado',M.actualizado],
     ['Mes',m.mesLbl],['Reemplazos',TBS.rem==='con'?'incluidos':'excluidos'],
+    ['Universo',{all:'Todo el Servicio',ee:'Escuelas y liceos',jj:'Jardines VTF'}[F.univ]],
     ['Establecimientos',tbEeSet().size+' de '+EST.length],
     ['Agrupado por',m.dims.length?m.dims.map(d=>tbDimCols(d).join(' / ')).join(' · '):'(sin agrupar)'],
     ['Formato',TBS.pivot? ('matriz: una columna por '+(TBS.pivot==='func'?'función específica':'tipo de función')+
@@ -1861,8 +1893,9 @@ function tbXlsx(){
 function tbBuildDims(){
   const host=document.getElementById('tbDims'); host.innerHTML='';
   TB_DIMS.forEach(g=>{
+    const its=g.items.filter(it=>tbAllowed(it[2])); if(!its.length) return;
     const t=document.createElement('div'); t.className='tb-grp'; t.textContent=g.g; host.appendChild(t);
-    g.items.forEach(([k,l])=>{
+    its.forEach(([k,l])=>{ if(k==='rbd'&&F.univ==='jj') l='Jardín (RBD · Nombre)';
       const on=TBS.dims.indexOf(k), muerta=TBS.pivot===k;
       const lab=document.createElement('label'); lab.className='tb-op'+(muerta?' off':'');
       lab.innerHTML=`<input type="checkbox" ${on>=0?'checked':''} ${muerta?'disabled':''}><span>${l}</span>`+
@@ -1882,8 +1915,9 @@ function tbBuildMets(){
   document.getElementById('tbMetBox').classList.toggle('off',piv);
   document.getElementById('tbPivMetBox').hidden=!piv;
   TB_METS.forEach(g=>{
+    const its=g.items.filter(it=>tbAllowed(it[2])); if(!its.length) return;
     const t=document.createElement('div'); t.className='tb-grp'; t.textContent=g.g; host.appendChild(t);
-    g.items.forEach(([k,l])=>{
+    its.forEach(([k,l])=>{
       const lab=document.createElement('label'); lab.className='tb-op';
       lab.innerHTML=`<input type="checkbox" ${TBS.mets.includes(k)?'checked':''} ${piv?'disabled':''}><span>${l}</span>`;
       lab.querySelector('input').addEventListener('change',e=>{
@@ -1899,7 +1933,8 @@ function tbBuildFnList(){
   const host=document.getElementById('tbFnList'); host.innerHTML='';
   const fn=tbFnSet(), q=_cnorm(TBS.qfn||'');
   M.fgrp.forEach((grp,gi)=>{
-    const idx=M.func.map((f,i)=>[f,i]).filter(([f,i])=>M.func_grupo[i]===gi &&
+    const pres=tbFnPresentes();
+    const idx=M.func.map((f,i)=>[f,i]).filter(([f,i])=>M.func_grupo[i]===gi && pres.has(i) &&
       (!q || _cnorm(f+' '+grp).includes(q)));
     if(!idx.length) return;
     const todos=idx.every(([,i])=>fn.has(i));
@@ -1923,7 +1958,7 @@ function tbBuildFnList(){
 function tbBuildEEList(){
   const host=document.getElementById('tbEeList'); host.innerHTML='';
   const ee=tbEeSet(), q=_cnorm(TBS.qee||'');
-  EST.map((e,i)=>[e,i]).filter(([e])=>!q||_cnorm(e.rbd+' '+e.comuna).includes(q))
+  EST.map((e,i)=>[e,i]).filter(([e])=>univOK(e)&&(!q||_cnorm(e.rbd+' '+e.comuna).includes(q)))
     .sort((a,b)=>a[0].rbd.localeCompare(b[0].rbd,'es'))
     .forEach(([e,i])=>{
       const lab=document.createElement('label'); lab.className='tb-op';
@@ -1938,8 +1973,8 @@ function tbBuildEEList(){
 function tbUpdChips(){
   const host=document.getElementById('tbComChips'); host.innerHTML='';
   const ee=tbEeSet();
-  [...new Set(EST.map(e=>e.comuna))].sort((a,b)=>a.localeCompare(b,'es')).forEach(c=>{
-    const idx=EST.map((e,i)=>[e,i]).filter(([e])=>e.comuna===c).map(([,i])=>i);
+  [...new Set(EST.filter(univOK).map(e=>e.comuna))].sort((a,b)=>a.localeCompare(b,'es')).forEach(c=>{
+    const idx=EST.map((e,i)=>[e,i]).filter(([e])=>e.comuna===c&&univOK(e)).map(([,i])=>i);
     const on=idx.every(i=>ee.has(i));
     const b=document.createElement('button'); b.className='btn'; b.textContent=(on?'✓ ':'')+c;
     b.addEventListener('click',()=>{ idx.forEach(i=>on?ee.delete(i):ee.add(i)); tbBuildEEList(); tbUpdChips(); tbRenderPrev(); });
@@ -1949,6 +1984,42 @@ function tbUpdChips(){
 function tbFnGrupo(nombre){
   const gi=M.fgrp.indexOf(nombre);
   TBS.fn=new Set(M.func.map((_,i)=>i).filter(i=>M.func_grupo[i]===gi));
+}
+
+/* ---- universo en el constructor ---- */
+function tbAllowed(u){ if(!u) return true; if(u==='all') return F.univ==='all'; return F.univ==='all'||F.univ===u; }
+function tbMetAllowed(k){ const it=TB_METS.flatMap(g=>g.items).find(x=>x[0]===k); return it?tbAllowed(it[2]):false; }
+function tbDimAllowed(k){ const it=TB_DIMS.flatMap(g=>g.items).find(x=>x[0]===k); return it?tbAllowed(it[2]):false; }
+var TBFP={};
+function tbFnPresentes(){
+  if(TBFP[F.univ]) return TBFP[F.univ];
+  const ok=EST.map(univOK), s=new Set(); for(const r of ROWS) if(ok[r[C.EST]] && !(F.univ==='ee' && /\(VTF\)/.test(M.func[r[C.FUNC]]))) s.add(r[C.FUNC]);
+  return TBFP[F.univ]=s;
+}
+function tbPresetMets(){
+  if(F.univ==='jj') return ['personas','nombr','horas','jce','jedu','jdir','jtec','jaux','jotr','remper'];
+  if(F.univ==='ee') return ['personas','nombr','horas','jce','doc','asi'];
+  return ['personas','nombr','horas','jce','doc','asi','cdt'];
+}
+function tbUnivSync(){
+  const jj=F.univ==='jj';
+  TBS.dims=TBS.dims.filter(tbDimAllowed);
+  TBS.mets=TBS.mets.filter(tbMetAllowed); if(!TBS.mets.length && !TBS.pivot) TBS.mets=TB_MET_BASE.slice();
+  if(!tbMetAllowed(TBS.pivotMet)) TBS.pivotMet='personas';
+  const pm=document.getElementById('tbPivMet');
+  pm.innerHTML=TB_METS.flatMap(g=>g.items).filter(it=>tbAllowed(it[2])).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
+  pm.value=TBS.pivotMet;
+  const pv=document.getElementById('tbPivot');
+  pv.options[1].textContent= jj? 'Matriz · una columna por cargo del jardín' : 'Matriz · una columna por función específica';
+  pv.options[2].textContent= jj? 'Matriz · una columna por grupo de cargo' : 'Matriz · una columna por tipo de función';
+  document.getElementById('tbPreset1').textContent= jj? 'Dotación por jardín' : 'Dotación por establecimiento';
+  document.getElementById('tbPreset3').textContent= jj? 'Matriz cargo × jardín' : 'Matriz función × establecimiento';
+  document.getElementById('tbPreset4').hidden=jj;
+  const epp=document.getElementById('tbFnEpp'); if(epp) epp.hidden=jj;
+  const h4=document.getElementById('tbFnList').closest('.tb-panel').querySelector('h4');
+  if(h4) h4.textContent= jj? '3 · Cargos a contar' : '3 · Funciones a contar';
+  TBS.sort=null; TBS.dir=1;
+  tbBuildEEList(); tbUpdChips(); tbRefresh();
 }
 function tbRefresh(){ tbBuildDims(); tbBuildMets(); tbBuildFnList(); tbRenderPrev(); }
 function tbSetPreset(dims,mets,piv,pivMet){
@@ -1974,8 +2045,6 @@ function buildTabla(){
   });
   document.getElementById('tbPivot').addEventListener('change',e=>{
     TBS.pivot=e.target.value; TBS.sort=null; TBS.dir=1; tbRefresh(); });
-  document.getElementById('tbPivMet').innerHTML =
-    TB_METS.flatMap(g=>g.items).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
   document.getElementById('tbPivMet').value=TBS.pivotMet;
   document.getElementById('tbPivMet').addEventListener('change',e=>{TBS.pivotMet=e.target.value;tbRenderPrev();});
   document.getElementById('tbQee').addEventListener('input',e=>{TBS.qee=e.target.value;tbBuildEEList();});
@@ -1995,16 +2064,16 @@ function buildTabla(){
   document.getElementById('tbMetNone').addEventListener('click',()=>{TBS.mets=[];tbBuildMets();tbRenderPrev();});
   document.getElementById('tbMetBase').addEventListener('click',()=>{TBS.mets=TB_MET_BASE.slice();tbBuildMets();tbRenderPrev();});
   document.getElementById('tbPreset1').addEventListener('click',()=>{
-    TBS.fn=new Set(M.func.map((_,i)=>i)); tbSetPreset(['rbd'],['personas','nombr','horas','jce','doc','asi','cdt'],''); });
+    TBS.fn=new Set(M.func.map((_,i)=>i)); tbSetPreset(['rbd'],tbPresetMets(),''); });
   document.getElementById('tbPreset2').addEventListener('click',()=>{
-    TBS.fn=new Set(M.func.map((_,i)=>i)); tbSetPreset(['comuna'],['personas','nombr','horas','jce','doc','asi','cdt'],''); });
+    TBS.fn=new Set(M.func.map((_,i)=>i)); tbSetPreset(['comuna'],tbPresetMets(),''); });
   document.getElementById('tbPreset3').addEventListener('click',()=>{
     TBS.fn=new Set(M.func.map((_,i)=>i)); tbSetPreset(['rbd'],[],'func','personas'); });
   document.getElementById('tbPreset4').addEventListener('click',()=>{
     tbFnGrupo('Servicios, aseo y mantención'); tbSetPreset(['rbd'],[],'func','personas'); });
   document.getElementById('tbXlsx').addEventListener('click',tbXlsx);
   document.getElementById('tbCsv').addEventListener('click',tbCsv);
-  tbBuildEEList(); tbUpdChips(); tbRefresh();
+  tbUnivSync();
 }
 
 /* ---- pestañas ---- */
@@ -2800,7 +2869,7 @@ function renderJjMov(all,mes){
 }
 
 document.getElementById('segUniv').addEventListener('click',e=>{const b=e.target.closest('button[data-u]'); if(!b) return;
-  F.univ=b.dataset.u; applyUniv(); render(); if(!document.getElementById('view-tabla').hidden && typeof tbRenderPrev==='function') tbRenderPrev();});
+  F.univ=b.dataset.u; applyUniv(); render(); if(tbInit) tbUnivSync();});
 document.getElementById('segJjEv').addEventListener('click',e=>{const b=e.target.closest('button[data-jv]'); if(!b) return; JJV=b.dataset.jv;
   [...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b)); renderJardines();});
 document.getElementById('segJjBase').addEventListener('click',e=>{const b=e.target.closest('button[data-jb]'); if(!b) return; JJB=b.dataset.jb;
