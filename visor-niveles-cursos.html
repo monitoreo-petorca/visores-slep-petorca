@@ -38,6 +38,13 @@ h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.2px}
 .dlbox .dlt{flex:1 1 260px;display:flex;flex-direction:column;gap:3px}
 .dlbox .dlt b{font-size:15px;color:var(--text-primary)} .dlbox .dlt span{font-size:12.5px;color:var(--text-secondary)}
 .dlbox .dlb{display:flex;flex-wrap:wrap;gap:10px}
+.dlbox .dlctl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 18px}
+.dlbox .dlstep{display:flex;flex-direction:column;gap:5px} .dlbox .dlstep>span{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.dlbox .dlrow{display:flex;gap:8px;align-items:center} .dlbox .dlstep select{padding:8px 10px;font-size:13.5px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--surface-1)}
+.seg button{border:0;background:transparent;color:var(--text-secondary);padding:8px 14px;font:inherit;font-size:13.5px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--s1) 16%,transparent);color:var(--text-primary);font-weight:600}
 .btn.big{font-size:14px;font-weight:600;padding:10px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border-radius:9px}
 .btn.big small{font-size:11px;font-weight:400;opacity:.85}
 .mespick{display:flex;align-items:center;gap:6px;background:var(--plane);border:1px solid var(--border);
@@ -386,6 +393,50 @@ function lineChart(series,opt={}){
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(opt.alt||'')}">${g}</svg>`;
 }
 
+/* =================== DESCARGA DESTACADA =================== */
+const fx2=v=>v==null?'':v.toFixed(2).replace('.',',');
+function estSerieCSV(){
+  const ms=MESES.slice().sort((a,b)=>a.p-b.p);
+  const agg={}; ms.forEach(x=>estAgg(x.p).forEach(e=>{agg[e.rbd]=agg[e.rbd]||{};agg[e.rbd][x.p]=e;}));
+  csv([
+    ['RBD','RBD-DV','Establecimiento','Comuna','Area','Tipo',...ms.map(x=>'Matricula '+x.ll),...ms.map(x=>'% Asistencia '+x.ll)],
+    ...ESTL.slice().sort((a,b)=>a.comuna.localeCompare(b.comuna)||a.nombre.localeCompare(b.nombre)).map(e=>{const g=agg[e.rbd]||{};
+      return [e.rbd,e.rbd_dv,e.nombre,e.comuna,e.area,e.tipoest,
+        ...ms.map(x=>g[x.p]?g[x.p].mat:''),...ms.map(x=>g[x.p]?fx2(g[x.p].pct):'')];})
+  ],'matricula_establecimientos_todos_los_meses_'+mesLL(ms[ms.length-1].p).toLowerCase().replace(' ','')+'.csv');}
+function estMesCSV(p){
+  csv([
+    ['Mes','RBD','RBD-DV','Establecimiento','Comuna','Area','Tipo','ATP','Microcentro','Unidocente','Cursos','Niveles','Matricula final','Asistencia prom','% Asistencia','Dias trabajados','Cursos NO habilitados','Matricula NO habilitada','Grupos'],
+    ...estAgg(p).sort((a,b)=>a.comuna.localeCompare(b.comuna)||a.nombre.localeCompare(b.nombre)).map(e=>[mesLL(p),
+      e.rbd,e.rbd_dv,e.nombre,e.comuna,e.area,e.tipoest,e.atp,e.microcentro,e.unidocente,
+      e.cursos,e.niveles,e.mat,fx2(e.asist),fx2(e.pct),e.dias.join('/'),e.nohab,e.mat_nohab,e.grupos.join(' | ')])
+  ],`matricula_establecimientos_${mesLL(p).toLowerCase().replace(' ','')}.csv`);}
+let DL={t:'est',p:'all',mE:null,mJ:null};
+function dlRender(){
+  const box=document.getElementById('dlBox'); if(!box) return;
+  if(DL.mE==null) DL.mE=MES; if(DL.mJ==null) DL.mJ=jmKey(JMES[JMES.length-1]);
+  const est=DL.t==='est', all=DL.p==='all';
+  const opts=est?MESES.slice().reverse().map(x=>`<option value="${x.p}" ${x.p===DL.mE?'selected':''}>${esc(x.ll)}</option>`).join('')
+                :JMES.slice().reverse().map(x=>`<option value="${jmKey(x)}" ${jmKey(x)===DL.mJ?'selected':''}>${esc(jmLab(x))}</option>`).join('');
+  const nMes=est?MESES.length:JMES.length;
+  const desc=est?(all?`55 establecimientos · matrícula y % asistencia de los ${nMes} meses`:'55 establecimientos · cursos, niveles, matrícula, asistencia y subvención')
+                :(all?`13 jardines · matrícula, % asistencia y capacidad de los ${nMes} meses`:'13 jardines · matrícula por nivel, capacidad, ocupación y asistencia');
+  const seg=(k,v,l)=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${DL[k]===v}">${l}</button>`;
+  box.innerHTML=`<div class="dlt"><b>⬇ Descargar matrícula</b>
+      <span>Tabla lista para Excel, sin tablas dinámicas: una fila por ${est?'establecimiento':'jardín'}.</span></div>
+    <div class="dlctl">
+      <div class="dlstep"><span>1. ¿Qué?</span><div class="seg">${seg('t','est','Establecimientos')}${seg('t','vtf','Jardines VTF')}</div></div>
+      <div class="dlstep"><span>2. ¿Qué periodo?</span><div class="dlrow"><div class="seg">${seg('p','all','Todos los meses')}${seg('p','one','Un mes')}</div>
+        ${all?'':`<select id="dlMes" class="btn" aria-label="Mes a descargar">${opts}</select>`}</div></div>
+      <button class="btn pri big" id="dlGo">Descargar CSV<small>${desc}</small></button>
+    </div>`;
+  box.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{DL[b.dataset.k]=b.dataset.v;dlRender();});
+  const sm=document.getElementById('dlMes'); if(sm) sm.onchange=e=>{DL[est?'mE':'mJ']=+e.target.value;};
+  document.getElementById('dlGo').onclick=()=>{
+    if(est) all?estSerieCSV():estMesCSV(DL.mE);
+    else all?jardSerieCSV():jardMesCSV(DL.mJ);};
+}
+
 /* =================== PANORAMA =================== */
 let FP={grupo:null,comuna:null,curso:null};
 const FPDIM={grupo:'Grupo de enseñanza',comuna:'Comuna',curso:'Nivel'};
@@ -427,11 +478,7 @@ function panorama(){
   if(FP.curso) chips.push(`<span class="fchip" data-clr="curso">${esc(FP.curso)} ✕</span>`);
 
   document.getElementById('pan').innerHTML=banner(m)+`
-  <div class="dlbox"><div class="dlt"><b>⬇ Descargar matrícula por establecimiento</b>
-    <span>Tabla lista para usar en Excel, sin tablas dinámicas: una fila por establecimiento.</span></div>
-    <div class="dlb"><button class="btn pri big" id="expEstSerie">Todos los meses<small>matrícula y % asistencia por mes · ${MESES.length} periodos</small></button>
-    <button class="btn big" id="expJard">Jardines VTF<small>13 jardines · GESPARVU · todos los meses</small></button>
-    <button class="btn big" id="expEst">Solo ${esc(mesLL(m))}<small>cursos, niveles, matrícula, asistencia${activo?' · con el filtro activo':''}</small></button></div></div>`+
+  <div class="dlbox" id="dlBox"></div>`+
   (activo?`<div class="fbar"><b style="color:var(--text-primary)">Filtrando el panorama:</b> ${chips.join(' ')}
      <span style="flex:1"></span>
      <span>${nf(U.length)} de ${nf(U0.length)} cursos · ${nf(sum(U,r=>r.mat))} de ${nf(sum(U0,r=>r.mat))} alumnos</span>
@@ -515,25 +562,7 @@ function panorama(){
   document.querySelectorAll('#pan .fchip[data-clr]').forEach(el=>el.onclick=()=>{FP[el.dataset.clr]=null;panorama();});
   const fc=document.getElementById('fclear'); if(fc) fc.onclick=fpClear;
 
-  document.getElementById('expJard').onclick=jardSerieCSV;
-  document.getElementById('expEstSerie').onclick=()=>{
-    const ms=MESES.slice().sort((a,b)=>a.p-b.p);
-    const agg={}; ms.forEach(x=>estAgg(x.p).forEach(e=>{agg[e.rbd]=agg[e.rbd]||{};agg[e.rbd][x.p]=e;}));
-    const fx=v=>v==null?'':v.toFixed(2).replace('.',',');
-    csv([
-      ['RBD','RBD-DV','Establecimiento','Comuna','Area','Tipo',...ms.map(x=>'Matricula '+x.ll),...ms.map(x=>'% Asistencia '+x.ll)],
-      ...ESTL.slice().sort((a,b)=>a.comuna.localeCompare(b.comuna)||a.nombre.localeCompare(b.nombre)).map(e=>{const g=agg[e.rbd]||{};
-        return [e.rbd,e.rbd_dv,e.nombre,e.comuna,e.area,e.tipoest,
-          ...ms.map(x=>g[x.p]?g[x.p].mat:''),...ms.map(x=>g[x.p]?fx(g[x.p].pct):'')];})
-    ],'matricula_por_establecimiento_'+mesLL(ms[ms.length-1].p).toLowerCase().replace(' ','')+'.csv');};
-  document.getElementById('expEst').onclick=()=>csv([
-    ['Mes','Filtro aplicado','RBD','RBD-DV','Establecimiento','Comuna','Area','Tipo','ATP','Microcentro','Unidocente','Cursos','Niveles','Matricula final','Asistencia prom','% Asistencia','Dias trabajados','Cursos NO habilitados','Matricula NO habilitada','Grupos'],
-    ...EA.map(e=>[mesLL(m),
-      [FP.grupo&&'Grupo: '+FP.grupo,FP.comuna&&'Comuna: '+FP.comuna,FP.curso&&'Nivel: '+FP.curso].filter(Boolean).join(' | '),
-      e.rbd,e.rbd_dv,e.nombre,e.comuna,e.area,e.tipoest,e.atp,e.microcentro,e.unidocente,
-      e.cursos,e.niveles,e.mat,e.asist.toFixed(2).replace('.',','),e.pct==null?'':e.pct.toFixed(2).replace('.',','),
-      e.dias.join('/'),e.nohab,e.mat_nohab,e.grupos.join(' | ')])
-  ],`resumen_establecimientos_${mesLL(m).toLowerCase().replace(' ','')}.csv`);
+  dlRender();
 }
 
 /* =================== INFORME DEL MES =================== */
@@ -1312,6 +1341,15 @@ function jardSerieCSV(){
       ...JMES.map(x=>cell(c,x,s=>s.mat)),...JMES.map(x=>cell(c,x,s=>f2(s.pct))),...JMES.map(x=>cell(c,x,s=>s.cap))];}),
     ['','TOTAL 13 JARDINES SLEP','',...JMES.map(x=>tot(x,s=>s.mat)),...JMES.map(x=>tot(x,s=>f2(s.pct))),...JMES.map(x=>tot(x,s=>s.cap))]
   ],'matricula_jardines_vtf_'+jmLab(JMES[JMES.length-1]).toLowerCase().replace(' ','')+'.csv');
+}
+function jardMesCSV(k){
+  const x=JMES.find(z=>jmKey(z)===k);
+  csv([
+    ['Mes','Codigo GESPARVU','Jardin','Comuna','Grupos','Capacidad',...JMACS.map(m=>'Matricula '+m),'Matricula vigente','Retirados en la nomina','% Ocupacion','% Asistencia'],
+    ...PJ.jard.map(([cod])=>{const rs=jDe(k).filter(r=>r.cod===cod); if(!rs.length) return null; const s=jSum(rs);
+      return [jmLab(x),cod,JARD[cod].nombre,JARD[cod].comuna,s.grupos,s.cap,
+        ...JMACS.map(m=>sum(rs.filter(r=>JMAC(r.niv)===m),r=>r.mat)),s.mat,s.ret,f2(s.ocu),f2(s.pct)];}).filter(Boolean)
+  ],'matricula_jardines_vtf_'+jmLab(x).toLowerCase().replace(' ','')+'.csv');
 }
 function jardDetalleCSV(){
   csv([
