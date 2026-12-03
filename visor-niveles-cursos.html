@@ -199,11 +199,22 @@ svg .pt{stroke:var(--surface-1);stroke-width:2}
 .prf label{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--text-secondary)}
 .prf label.chk{cursor:pointer}
 .prf input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);color:var(--text-primary)}
-#prT td,#prT th{white-space:nowrap} #prT td:nth-child(2){white-space:normal;min-width:230px}
+#prT{table-layout:auto;width:100%} #prT th{white-space:normal;line-height:1.25;vertical-align:bottom;hyphens:manual}
+#prT td{white-space:nowrap} #prT td:nth-child(2){white-space:normal;width:38%;min-width:220px}
+#prT td:nth-child(1){color:var(--muted);width:28px}
+.prwrap{overflow-x:visible}
 #prT th.srt{cursor:pointer} #prT th.srt:hover{color:var(--text-primary)}
-#prT tr.sem-bad td:nth-child(7){color:var(--crit)} #prT tr.sem-mid td:nth-child(7){color:var(--serious)}
+#prT tr.sem-bad td:nth-child(4){color:var(--crit)} #prT tr.sem-mid td:nth-child(4){color:var(--serious)}
 #prT tr.prgrp td{background:color-mix(in srgb,var(--s1) 10%,transparent);font-weight:700;color:var(--text-primary);padding-top:9px}
 .prsub{font-size:11.5px;color:var(--muted)}
+.primp{border:1px solid var(--border);border-left:4px solid var(--s7);border-radius:10px;padding:9px 13px;margin:0 0 14px;background:color-mix(in srgb,var(--s7) 5%,transparent);font-size:13px}
+.primp summary{cursor:pointer;line-height:1.5} .primpb{margin-top:8px;font-size:12.5px} .primpb ul{margin:4px 0 8px 18px;padding:0} .primpb li{margin:2px 0}
+.prexcl .prlab{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700}
+.prexcl .fchip{cursor:pointer}
+.pract{float:right;display:inline-flex;gap:2px;margin-left:6px;opacity:.35;transition:opacity .15s}
+#prT tr:hover .pract{opacity:1}
+.pract button{border:1px solid var(--border);background:var(--surface-1);color:var(--text-secondary);border-radius:6px;font-size:11px;line-height:1;padding:3px 5px;cursor:pointer}
+.pract button:hover{border-color:var(--s1);color:var(--text-primary)}
 table.prc{max-width:760px}
 
 .tgbar{border-top:1px solid var(--border);background:color-mix(in srgb,var(--s1) 4%,var(--surface-1))}
@@ -225,7 +236,7 @@ table.tgmap tr[data-go]{cursor:pointer} table.tgmap tr[data-go]:hover td{backgro
   <div><h1>Niveles y cursos del territorio — SLEP Petorca</h1>
   <div class="sub">Boletines de asistencia SIGE · dic 2025 · marzo a noviembre 2026 · 55 establecimientos · + 13 jardines VTF (GESPARVU)</div></div>
   <div class="spacer"></div>
-  <button class="btn" id="bMapa" title="Qué métricas trae cada pestaña">🗺 Qué hay en cada pestaña</button>
+  <button class="btn" id="bMapa" title="Qué hay en cada pestaña: métricas y periodo">🗺 Mapa</button>
   <button class="btn" id="bHelp">Cómo usar</button>
   <button class="btn" id="bGlo">Glosario</button>
   <button class="btn" id="bTheme" title="Cambiar tema">◐</button>
@@ -1463,7 +1474,7 @@ function jardines(){
 
 
 /* =================== PRIORIZACIÓN (asistencia anual) =================== */
-var PR={vista:'est',meta:90,jard:false,o1:'pa',d1:1,o2:'aus',d2:-1,f:{comuna:'',area:'',tipoest:'',microcentro:'',atp:'',grupo:'',sem:''},q:'',porCom:false};
+var PR={excl:new Set(),sinAdu:false,vista:'est',meta:90,jard:false,o1:'pa',d1:1,o2:'aus',d2:-1,f:{comuna:'',area:'',tipoest:'',microcentro:'',atp:'',grupo:'',sem:''},q:'',porCom:false};
 var PR_COLS={
   pa:['Asistencia anual 2026',1], pu:['Asistencia último mes',1], pmin:['Mes más bajo',1], dlt:['Tendencia (pp)',1],
   aus:['Ausentes por día (prom.)',-1], mat:['Matrícula',-1], brecha:['Brecha a la meta (pp)',-1],
@@ -1484,14 +1495,15 @@ function prCierra(a,ps){
     dlt:(ini.length&&fin.length&&val.length>=4)?(fin.reduce((s,v)=>s+v,0)/fin.length)-(ini.reduce((s,v)=>s+v,0)/ini.length):null,
     aus:(()=>{const d=Object.values(a.mes).reduce((s,m)=>s+m.dmax,0); return d?a.ausD/d:null;})()};
 }
-function prDatos(base){
+function prOkR(r){ return !PR.excl.has(String(r.rbd)) && !(PR.sinAdu && r.grupo==='Adultos'); }
+function prDatos(base,vista){ const V=vista||PR.vista;
   const ps=M26.map(x=>x.p), pU=ps[ps.length-1], F=PR.f;
   const okE=e=>(!F.comuna||e.comuna===F.comuna)&&(!F.area||e.area===F.area)&&(!F.tipoest||e.tipoest===F.tipoest)
     &&(!F.microcentro||e.microcentro===F.microcentro)&&(!F.atp||e.atp===F.atp);
-  const U=ROWS.filter(r=>!r.dup&&ps.includes(r.p)&&okE(EST[r.rbd])&&(!F.grupo||r.grupo===F.grupo));
+  const U=ROWS.filter(r=>!r.dup&&ps.includes(r.p)&&okE(EST[r.rbd])&&prOkR(r)&&(!F.grupo||r.grupo===F.grupo));
   const G={};
   U.forEach(r=>{
-    const k=PR.vista==='est'? r.rbd : r.rbd+'|'+r.cod+'|'+r.curso+'|'+r.letra;
+    const k=V==='est'? r.rbd : r.rbd+'|'+r.cod+'|'+r.curso+'|'+r.letra;
     const o=G[k]||(G[k]={...EST[r.rbd],key:k,curso:r.curso,letra:r.letra,co:r.co,grupo:r.grupo,a:prAcum(),matU:0,jard:false});
     prSuma(o.a,r.p,r.mat,r.asist,r.dias);
     if(r.p===pU) o.matU+=r.mat;
@@ -1502,7 +1514,8 @@ function prDatos(base){
   if(PR.jard && !F.area && !F.microcentro && !F.atp && (!F.tipoest||F.tipoest==='Jardín VTF') && !F.grupo){
     const jk=JMES.map(jmKey), last=jk[jk.length-1], J={};
     JROWS.forEach(r=>{ const j=JARD[r.cod]; if(F.comuna&&j.comuna!==F.comuna) return;
-      const k=PR.vista==='est'? 'J'+r.cod : 'J'+r.cod+'|'+r.niv;
+      if(PR.excl.has(String(r.cod))) return;
+      const k=V==='est'? 'J'+r.cod : 'J'+r.cod+'|'+r.niv;
       const o=J[k]||(J[k]={rbd:String(r.cod),nombre:j.nombre,comuna:j.comuna,area:'—',tipoest:'Jardín VTF',microcentro:'—',atp:'—',
         key:k,curso:r.niv,letra:'',co:999,grupo:'Jardín VTF',num:0,den:0,mes:{},matU:0,jard:true});
       o.num+=r.asis; o.den+=r.dm; const m=o.mes[r.k]||(o.mes[r.k]={a:0,d:0,mat:0}); m.a+=r.asis; m.d+=r.dm; m.mat+=r.mat;
@@ -1528,7 +1541,7 @@ function prSem(v){ if(v==null) return 'nd'; if(v>=PR.meta) return 'ok'; if(v>=PR
 const PR_SEM={ok:'<span class="pill ok">En meta</span>',mid:'<span class="pill wa">Bajo meta</span>',bad:'<span class="pill no">Crítico</span>',nd:'<span class="pill nt">s/d</span>'};
 function prSpark(serie){
   const v=serie.map(x=>x==null?null:x), vv=v.filter(x=>x!=null); if(vv.length<2) return '';
-  const W=86,H=24,mn=Math.min(...vv,PR.meta)-2,mx=Math.max(...vv,PR.meta)+1,X=i=>2+i*(W-4)/(v.length-1),Y=x=>H-2-(x-mn)/(mx-mn)*(H-4);
+  const W=70,H=22,mn=Math.min(...vv,PR.meta)-2,mx=Math.max(...vv,PR.meta)+1,X=i=>2+i*(W-4)/(v.length-1),Y=x=>H-2-(x-mn)/(mx-mn)*(H-4);
   let d=''; v.forEach((x,i)=>{ if(x==null) return; d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1); });
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${Y(PR.meta).toFixed(1)}" y2="${Y(PR.meta).toFixed(1)}" stroke="var(--crit)" stroke-dasharray="2 2" stroke-width="1" opacity=".55"/><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="1.6"/></svg>`;
 }
@@ -1562,6 +1575,12 @@ function prShell(el){
       <select data-f="sem"><option value="">Todos los semáforos</option><option value="bajo">Bajo la meta (ámbar + rojo)</option><option value="bad">Solo críticos</option><option value="mid">Solo bajo meta</option><option value="ok">Solo en meta</option></select>
       <input type="search" id="prQ" placeholder="Buscar establecimiento, RBD o curso…">
     </div>
+    <div class="filters prf prexcl">
+      <span class="prlab">Excluir</span>
+      <label class="chk"><input type="checkbox" id="prSinAdu"> Educación de adultos (CEA y cursos de adultos)</label>
+      <select id="prExSel"><option value="">+ Excluir un establecimiento…</option></select>
+      <span id="prExChips"></span>
+    </div>
     <div class="filters prf">
       <label>Ordenar por <select id="prO1">${ordOpts}</select></label>
       <span class="seg" id="prD1"><button data-d="1">↑ menor primero</button><button data-d="-1">↓ mayor primero</button></span>
@@ -1570,11 +1589,13 @@ function prShell(el){
       <span style="flex:1"></span>
       <button class="btn" id="prReset">↺ Restablecer</button>
       <button class="btn pri" id="prCsv">⬇ Descargar (CSV)</button>
+      <button class="btn pri" id="prPdf" title="Una portada con la selección y una ficha por establecimiento (Guardar como PDF)">📄 Fichas PDF de la selección</button>
     </div>
     <div class="hint" style="margin-bottom:8px">Atajos: <a href="#" data-pre="peor">peor asistencia primero</a> · <a href="#" data-pre="impacto">mayor impacto (más ausentes por día)</a> · <a href="#" data-pre="cae">mayor caída</a> · <a href="#" data-pre="comuna">por comuna y asistencia</a></div>
     <div class="kpis" id="prK"></div>
+    <div id="prImp"></div>
     <div id="prComT"></div>
-    <div class="scroll"><table id="prT"></table></div>
+    <div class="prwrap"><table id="prT"></table></div>
     <div class="alertbox i" style="margin-top:14px" id="prNota"></div>
   </div>`;
   const $=s=>el.querySelector(s);
@@ -1598,50 +1619,63 @@ function prShell(el){
     if(p==='comuna'){PR.o1='pa';PR.d1=1;PR.o2='aus';PR.d2=-1;PR.porCom=true;}
     $('#prCom').checked=PR.porCom; prDraw();});
   $('#prCsv').onclick=prCsv;
+  $('#prPdf').onclick=()=>{ const o=prDatos(false,'est').out.filter(x=>!x.jard); if(!o.length) return; if(o.length>20&&!confirm('Se generarán '+o.length+' fichas (una página cada una). ¿Continuar?')) return; prFichas(o.map(x=>x.rbd),true); };
+  $('#prSinAdu').onchange=e=>{PR.sinAdu=e.target.checked; prGuarda(); prDraw();};
+  $('#prExSel').onchange=e=>{ if(e.target.value){ PR.excl.add(e.target.value); prGuarda(); prDraw(); } e.target.value=''; };
+  try{ const g=JSON.parse(localStorage.getItem('nvPrioExcl')||'null'); if(g){ PR.excl=new Set(g.excl||[]); PR.sinAdu=!!g.sinAdu; $('#prSinAdu').checked=PR.sinAdu; } }catch(e){}
 }
 function prDraw(){
   const el=document.getElementById('pri'), $=s=>el.querySelector(s);
   $('#prO1').value=PR.o1; $('#prO2').value=PR.o2;
   [['#prD1',PR.d1],['#prD2',PR.d2]].forEach(([s,d])=>[...$(s).children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d)));
+  const exS=$('#prExSel'), exList=ESTL.map(e=>[e.rbd,e.rbd+' - '+e.nombre]).concat(PR.jard?PJ.jard.map(([c,n])=>[String(c),c+' - '+n+' (jardín)']):[]);
+  exS.innerHTML='<option value="">+ Excluir un establecimiento…</option>'+exList.filter(([k])=>!PR.excl.has(k)).sort((a,b)=>a[1].localeCompare(b[1],'es')).map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('');
+  $('#prExChips').innerHTML=[...PR.excl].map(k=>{const e=EST[k], j=JARD[+k]; const l=e?k+' - '+e.nombre:(j?k+' - '+j.nombre:k);
+    return `<span class="fchip" data-ex="${esc(k)}" title="Quitar de la exclusión">${esc(l)} ✕</span>`;}).join(' ')+(PR.excl.size?` <a href="#" id="prExClr">quitar todas</a>`:'');
+  $('#prExChips').querySelectorAll('[data-ex]').forEach(c=>c.onclick=()=>{PR.excl.delete(c.dataset.ex); prGuarda(); prDraw();});
+  const xc=$('#prExClr'); if(xc) xc.onclick=ev=>{ev.preventDefault(); PR.excl.clear(); prGuarda(); prDraw();};
   const {out,ps}=prDatos(), cur=PR.vista==='cur';
   const ee=out.filter(o=>!o.jard);
   /* territorio */
-  const T=prAcum(); ROWS.filter(r=>!r.dup&&ps.includes(r.p)).forEach(r=>prSuma(T,r.p,r.mat,r.asist,r.dias));
+  const T=prAcum(), TR=ROWS.filter(r=>!r.dup&&ps.includes(r.p)&&prOkR(r)); TR.forEach(r=>prSuma(T,r.p,r.mat,r.asist,r.dias)); const nT=uniq(TR.map(r=>r.rbd)).length;
   const pT=T.den?100*T.num/T.den:null;
   const nB=out.filter(o=>o.sem==='bad').length, nM=out.filter(o=>o.sem==='mid').length, nO=out.filter(o=>o.sem==='ok').length;
   const peor=out.filter(o=>o.pa!=null).slice().sort((a,b)=>a.pa-b.pa)[0];
   const ausT=sum(out.filter(o=>o.aus!=null),o=>o.aus);
   const u=cur?'cursos':'establecimientos';
   $('#prK').innerHTML=`
-    <div class="kpi"><div class="l">Asistencia anual · territorio</div><div class="v">${pf(pT)}</div><div class="d">55 establecimientos, ${esc(M26[0].l.toLowerCase())}–${esc(M26[M26.length-1].l.toLowerCase())}</div></div>
+    <div class="kpi"><div class="l">Asistencia anual · territorio</div><div class="v">${pf(pT)}</div><div class="d">${nT} establecimientos, ${esc(M26[0].l.toLowerCase())}–${esc(M26[M26.length-1].l.toLowerCase())}${prExclTxt()?'<br><b>'+prExclTxt()+'</b>':''}</div></div>
     <div class="kpi alert"><div class="l">Críticos (&lt; ${PR.meta-5}%)</div><div class="v">${nB}</div><div class="d">${u} en la selección</div></div>
     <div class="kpi"><div class="l">Bajo la meta (${PR.meta-5}–${PR.meta}%)</div><div class="v" style="color:var(--serious)">${nM}</div><div class="d">${u}</div></div>
     <div class="kpi"><div class="l">En meta (≥ ${PR.meta}%)</div><div class="v" style="color:var(--okText)">${nO}</div><div class="d">${u}</div></div>
     <div class="kpi"><div class="l">Ausentes por día</div><div class="v">${nf(ausT)}</div><div class="d">estudiantes, promedio del año en la selección</div></div>
     <div class="kpi"><div class="l">Asistencia más baja</div><div class="v sm">${peor?pf(peor.pa):'—'}</div><div class="d">${peor?esc(peor.nombreFull+(cur?' · '+peor.curso+' '+peor.letra:'')):''}</div></div>`;
+  const I=prImpacto(); $('#prImp').innerHTML=prImpactoHTML(I);
+  const dt=$('#prImp details'); if(dt) dt.ontoggle=()=>{PR.impOpen=dt.open;};
   /* resumen por comuna */
   const C={}; prDatos(true).out.forEach(o=>{const c=C[o.comuna]||(C[o.comuna]={n:0,bad:0,mid:0,aus:0,mat:0,num:0,den:0}); c.n++; if(o.sem==='bad')c.bad++; if(o.sem==='mid')c.mid++;
     c.aus+=o.aus||0; c.mat+=o.mat||0; if(o.pa!=null&&o.mat){c.num+=o.pa*o.mat;c.den+=o.mat;}});
   const cs=Object.entries(C).sort((a,b)=>(a[1].den?a[1].num/a[1].den:999)-(b[1].den?b[1].num/b[1].den:999));
-  $('#prComT').innerHTML=`<h3 style="margin:6px 0 6px;font-size:14px">Resumen por comuna <span class="prsub" style="font-weight:400">(no cambia con el semáforo ni el buscador)</span></h3><div class="scroll" style="margin-bottom:14px"><table class="prc"><thead><tr><th>Comuna</th><th class="num">${cur?'Cursos':'Establec.'}</th><th class="num">Matrícula</th><th class="num">Asist. anual (pond.)</th><th class="num">Críticos</th><th class="num">Bajo meta</th><th class="num">Ausentes/día</th></tr></thead><tbody>`+
-    cs.map(([k,c])=>{const p=c.den?c.num/c.den:null;return `<tr><td>${esc(k)}</td><td class="num">${c.n}</td><td class="num">${nf(c.mat)}</td><td class="num"><b>${pf(p)}</b></td><td class="num">${c.bad||'·'}</td><td class="num">${c.mid||'·'}</td><td class="num">${nf(c.aus)}</td></tr>`;}).join('')+`</tbody></table></div>`;
+  $('#prComT').innerHTML=`<h3 style="margin:6px 0 6px;font-size:14px">Resumen por comuna <span class="prsub" style="font-weight:400">(no cambia con el semáforo ni el buscador)</span></h3><div class="scroll" style="margin-bottom:14px"><table class="prc"><thead><tr><th>Comuna</th><th class="num">${cur?'Cursos':'Establec.'}</th><th class="num">Matrícula</th><th class="num">Asist. anual (pond.)</th><th class="num">Críticos</th><th class="num">Bajo meta</th><th class="num">Ausentes/día</th><th class="num" title="Diferencia en la asistencia anual de la comuna al excluir los cursos de adultos">Efecto adultos</th></tr></thead><tbody>`+
+    cs.map(([k,c])=>{const p=c.den?c.num/c.den:null;return `<tr><td>${esc(k)}</td><td class="num">${c.n}</td><td class="num">${nf(c.mat)}</td><td class="num"><b>${pf(p)}</b></td><td class="num">${c.bad||'·'}</td><td class="num">${c.mid||'·'}</td><td class="num">${nf(c.aus)}</td><td class="num">${(()=>{const x=I.com.find(z=>z.c===k); return x&&x.tiene?pp(Math.round(x.sin*10)/10-Math.round(x.con*10)/10)+' pp':'·';})()}</td></tr>`;}).join('')+`</tbody></table></div>`;
   /* tabla principal */
   const ml=ps.map(p=>mesL(p).slice(0,3).toLowerCase());
-  const hd=[['#',''],['nombre',cur?'Establecimiento · curso':'Establecimiento (RBD · Nombre)'],['comuna','Comuna'],['microcentro','Microcentro'],['atp','ATP']]
-    .concat([['mat','Matrícula'],['pa','Asist. anual'],['spark',ml[0]+'–'+ml[ml.length-1]],['pu','Último mes'],['pmin','Mes más bajo'],['dlt','Tendencia'],['aus','Ausentes/día'],['brecha','Brecha meta'],['sem','Semáforo']]);
+  const hd=[['#',''],['nombre',cur?'Establecimiento · curso':'Establecimiento (RBD · Nombre)'],
+    ['mat','Matrí&shy;cula'],['pa','Asist. anual'],['spark',ml[0]+'–'+ml[ml.length-1]],['pu','Último mes'],['pmin','Mes más bajo'],['dlt','Tenden&shy;cia (pp)'],['aus','Ausentes por día'],['brecha','Semáforo · brecha']];
   const num=new Set(['mat','pa','pu','pmin','dlt','aus','brecha','#']);
   $('#prT').innerHTML=`<thead><tr>${hd.map(([k,l])=>`<th class="${num.has(k)?'num ':''}${PR_COLS[k]?'srt':''}" data-k="${k}">${l}${PR.o1===k?(PR.d1>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
     (()=>{ let lastC=null, rank=0; return out.map(o=>{ rank++;
       const head=(PR.porCom&&o.comuna!==lastC)?(lastC=o.comuna,`<tr class="prgrp"><td colspan="${hd.length}">${esc(o.comuna)}</td></tr>`):'';
       if(PR.porCom&&head) rank=1;
       return head+`<tr class="sem-${o.sem}"><td class="num">${rank}</td>
-        <td>${esc(o.nombreFull)}<div class="prsub">${cur?esc(o.curso)+(o.letra?' '+esc(o.letra):'')+' · '+esc(o.grupo)+' · ':''}${esc(o.area)} · ${esc(o.tipoest)}</div>${o.jard?' <span class="pill nt">GESPARVU</span>':''}</td>
-        <td>${esc(o.comuna)}</td><td>${esc(o.microcentro)}</td><td>${esc(o.atp)}</td>
+        <td><span class="pract"><button class="prx" data-x="${esc(o.rbd)}" title="Excluir este establecimiento">✕</button>${!cur&&!o.jard?`<button class="prf1" data-f="${esc(o.rbd)}" title="Ficha PDF de este establecimiento">📄</button>`:''}</span>${esc(o.nombreFull)}<div class="prsub">${cur?'<b>'+esc(o.curso)+(o.letra?' '+esc(o.letra):'')+'</b> · '+esc(o.grupo)+' · ':''}${esc(o.comuna)} · ${esc(o.area)} · ${esc(o.tipoest)}${o.microcentro&&o.microcentro!=='No aplica'&&o.microcentro!=='—'?' · Microcentro '+esc(o.microcentro):''}${o.atp&&o.atp!=='—'?' · ATP '+esc(o.atp):''}</div>${o.jard?' <span class="pill nt">GESPARVU</span>':''}</td>
         <td class="num">${nf(o.mat)}</td><td class="num"><b>${pf(o.pa)}</b></td><td>${prSpark(o.serie)}</td>
         <td class="num">${pf(o.pu)}</td><td class="num">${pf(o.pmin)}</td>
         <td class="num ${o.dlt==null?'':(o.dlt<-0.05?'dn':(o.dlt>0.05?'up':'fl'))}">${pp(o.dlt)}</td>
         <td class="num">${o.aus==null?'—':o.aus.toLocaleString('es-CL',{maximumFractionDigits:1})}</td>
-        <td class="num">${o.brecha?pp(-o.brecha).replace('+',''):'·'}</td><td>${PR_SEM[o.sem]}</td></tr>`; }).join(''); })()+`</tbody>`;
+        <td>${PR_SEM[o.sem]}${o.brecha?`<div class="prsub">${pp(-o.brecha)} pp</div>`:''}</td></tr>`; }).join(''); })()+`</tbody>`;
+  el.querySelectorAll('#prT .prx').forEach(b=>b.onclick=()=>{PR.excl.add(b.dataset.x); prGuarda(); prDraw();});
+  el.querySelectorAll('#prT .prf1').forEach(b=>b.onclick=()=>prFichas([b.dataset.f],false));
   el.querySelectorAll('#prT th.srt').forEach(th=>th.onclick=()=>{const k=th.dataset.k;
     if(PR.o1===k) PR.d1=-PR.d1; else {PR.o2=PR.o1; PR.d2=PR.d1; PR.o1=k; PR.d1=PR_COLS[k][1];} prDraw();});
   $('#prNota').innerHTML=`<h3>Cómo se calcula</h3><p><b>Asistencia anual</b> = Σ(asistencia promedio × días trabajados) ÷ Σ(matrícula × días trabajados) de cada mes, de ${esc(M26[0].ll.toLowerCase())} a ${esc(M26[M26.length-1].ll.toLowerCase())}: pondera por matrícula y por días, así un mes con pocas clases pesa menos. Marzo no tiene boletín: se construyó desde la base de asistencia diaria por estudiante de SIGE, agregada por curso con la misma fórmula (asistencias ÷ días trabajados). Dic 2025 (otro año escolar) no se incluye. Se excluyen filas duplicadas y cursos con 0 días trabajados; se incluyen los cursos no habilitados (sus estudiantes asisten igual).</p>
@@ -1656,6 +1690,127 @@ function prCsv(){
     .concat(out.map((o,i)=>[i+1,o.rbd,o.nombre].concat(cur?[o.curso,o.letra,o.grupo]:[],[o.comuna,o.area,o.tipoest,o.microcentro,o.atp,o.jard?'GESPARVU':'Boletin SIGE',o.mat,f2(o.pa)],
         (o.jard? ml.map(()=>'') : o.serie.map(f2)),[f2(o.pu),f2(o.pmin),f2(o.dlt),f2(o.aus),f2(o.brecha),{ok:'En meta',mid:'Bajo meta',bad:'Critico',nd:'s/d'}[o.sem]]))),
     `priorizacion_asistencia_anual_${cur?'cursos':'establecimientos'}.csv`);
+}
+
+function prGuarda(){ try{ localStorage.setItem('nvPrioExcl',JSON.stringify({excl:[...PR.excl],sinAdu:PR.sinAdu})); }catch(e){} }
+function prExclTxt(){ const a=[]; if(PR.sinAdu) a.push('sin educación de adultos'); const n=PR.excl.size; if(n) a.push(n+' excluido'+(n>1?'s':'')); return a.join(' · '); }
+
+/* ---------- fichas PDF (vía impresión del navegador) ---------- */
+function prSerieGrupo(filtro){ /* serie mensual y anual para un conjunto de filas (respeta exclusiones) */
+  const ps=M26.map(x=>x.p), a=prAcum();
+  ROWS.filter(r=>!r.dup&&ps.includes(r.p)&&prOkR(r)&&filtro(r)).forEach(r=>prSuma(a,r.p,r.mat,r.asist,r.dias));
+  return prCierra(a,ps);
+}
+function prSvgFicha(series,labels){
+  const W=680,H=200,L=38,R=10,T=12,B=26, vals=series.flatMap(s=>s.d).filter(v=>v!=null).concat([PR.meta]);
+  const mn=Math.floor((Math.min(...vals)-2)/5)*5, mx=Math.min(100,Math.ceil((Math.max(...vals)+1)/5)*5);
+  const X=i=>L+i*(W-L-R)/(labels.length-1), Y=v=>T+(mx-v)/(mx-mn)*(H-T-B);
+  let g='';
+  for(let v=mn;v<=mx;v+=5) g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e3e3"/><text x="${L-5}" y="${Y(v)+3}" font-size="9" text-anchor="end" fill="#777">${v}%</text>`;
+  labels.forEach((l,i)=>g+=`<text x="${X(i)}" y="${H-8}" font-size="9" text-anchor="middle" fill="#777">${l}</text>`);
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(PR.meta)}" y2="${Y(PR.meta)}" stroke="#d03b3b" stroke-dasharray="4 3"/><text x="${W-R}" y="${Y(PR.meta)-4}" font-size="9" text-anchor="end" fill="#d03b3b">meta ${PR.meta}%</text>`;
+  series.forEach(s=>{ let d=''; s.d.forEach((v,i)=>{ if(v==null) return; d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1); });
+    g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.6}" ${s.dash?'stroke-dasharray="4 3"':''}/>`;
+    if(s.pts) s.d.forEach((v,i)=>{ if(v!=null) g+=`<circle cx="${X(i)}" cy="${Y(v)}" r="2.6" fill="${s.c}"/><text x="${X(i)}" y="${Y(v)-6}" font-size="8.5" text-anchor="middle" fill="#333">${v.toFixed(1).replace('.',',')}</text>`; }); });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
+}
+function prFichaHTML(rbd, rk){
+  const e=EST[rbd], ps=M26.map(x=>x.p), ml=ps.map(p=>mesL(p).slice(0,3));
+  const se=prSerieGrupo(r=>r.rbd===rbd), sc=prSerieGrupo(r=>r.comuna===e.comuna), st=prSerieGrupo(()=>true);
+  const sem=prSem(se.pa), semT={ok:'En meta',mid:'Bajo la meta',bad:'Crítico',nd:'s/d'}[sem], semC={ok:'#0a7a32',mid:'#b86a00',bad:'#c0392b',nd:'#777'}[sem];
+  /* meses */
+  const filasMes=ps.map((p,i)=>{ const U=ROWS.filter(r=>r.rbd===rbd&&r.p===p&&!r.dup&&prOkR(r));
+    const mat=sum(U,r=>r.mat), dias=Math.max(0,...U.map(r=>r.dias));
+    return `<tr><td>${esc(mesL(p).slice(0,3))}${mi(p).src==='diaria'?'*':''}</td><td class="n">${nf(mat)}</td><td class="n">${dias||'—'}</td><td class="n">${pf(se.serie[i])}</td><td class="n">${pf(sc.serie[i])}</td><td class="n">${pf(st.serie[i])}</td></tr>`;}).join('');
+  /* cursos */
+  const cur=prDatos(true,'cur').out.filter(o=>o.rbd===rbd).sort((a,b)=>(a.pa??999)-(b.pa??999));
+  const filasCur=cur.map(o=>`<tr><td>${esc(o.curso)}${o.letra?' '+esc(o.letra):''}</td><td>${esc(o.grupo)}</td><td class="n">${nf(o.mat)}</td><td class="n"><b>${pf(o.pa)}</b></td><td class="n">${pf(o.pu)}</td><td class="n">${pf(o.pmin)}</td><td class="n">${o.aus==null?'—':o.aus.toFixed(1).replace('.',',')}</td><td><span class="sm s-${o.sem}">${{ok:'En meta',mid:'Bajo meta',bad:'Crítico',nd:'s/d'}[o.sem]}</span></td></tr>`).join('');
+  const nCrit=cur.filter(o=>o.sem==='bad').length, nMid=cur.filter(o=>o.sem==='mid').length;
+  const k=(l,v,d)=>`<div class="k"><div class="kl">${l}</div><div class="kv">${v}</div><div class="kd">${d||''}</div></div>`;
+  return `<section class="ficha">
+   <div class="hd"><img src="${LOGO_L}" alt=""><div><div class="t1">Ficha de asistencia 2026</div><div class="t2">${esc(rbd)} - ${esc(e.nombre)}</div>
+     <div class="t3">${esc(e.comuna)} · ${esc(e.area)} · ${esc(e.tipoest)}${e.microcentro&&e.microcentro!=='No aplica'?' · Microcentro '+esc(e.microcentro):''} · ATP ${esc(e.atp)}</div></div>
+     <div class="sem" style="border-color:${semC};color:${semC}">${semT}<small>meta ${PR.meta}%</small></div></div>
+   <div class="ks">
+     ${k('Asistencia anual',pf(se.pa),esc(M26[0].l)+'–'+esc(M26[M26.length-1].l))}
+     ${k('Comuna · territorio','<span style="font-size:12.5px">'+pf(sc.pa)+' · '+pf(st.pa)+'</span>',esc(e.comuna)+' · SLEP Petorca')}
+     ${k('Último mes',pf(se.pu),esc(mesLL(ps[ps.length-1])))}
+     ${k('Mes más bajo',pf(se.pmin),'')}
+     ${k('Tendencia',se.dlt==null?'—':pp(se.dlt)+' pp','2 últimos vs 2 primeros meses')}
+     ${k('Ausentes por día',se.aus==null?'—':se.aus.toFixed(1).replace('.',','),'estudiantes, promedio del año')}
+     ${rk?k('Posición',rk[0]+' de '+rk[1],'de menor a mayor asistencia'):''}
+   </div>
+   ${(()=>{ const tA=ROWS.some(r=>r.rbd===rbd&&r.grupo==='Adultos'); if(!tA) return '';
+      const con=prPaFiltro(r=>r.rbd===rbd), sin=prPaFiltro(r=>r.rbd===rbd&&r.grupo!=='Adultos');
+      return `<p class="adu"><b>Educación de adultos:</b> ${sin==null?'el establecimiento atiende solo educación de adultos.':`con sus cursos de adultos la asistencia anual es ${pf(con)}; sin ellos, ${pf(sin)} (${pp(Math.round(sin*10)/10-Math.round(con*10)/10)} pp).`} ${PR.sinAdu?'Esta ficha se generó <b>excluyendo</b> los cursos de adultos.':'Esta ficha los <b>incluye</b>.'}</p>`; })()}
+   <h3>Asistencia mensual: establecimiento, comuna y territorio</h3>
+   ${prSvgFicha([{d:st.serie,c:'#9a9a9a',dash:1},{d:sc.serie,c:'#7a62c9',w:1.4},{d:se.serie,c:'#2a78d6',w:2.4,pts:1}],ml)}
+   <div class="lg"><i style="background:#2a78d6"></i>Establecimiento <i style="background:#7a62c9"></i>Comuna de ${esc(e.comuna)} <i style="background:#9a9a9a"></i>Territorio SLEP <i style="background:#d03b3b"></i>Meta</div>
+   <div class="cols">
+     <div><h3>Mes a mes</h3><table><thead><tr><th>Mes</th><th class="n">Matr.</th><th class="n">Días</th><th class="n">Estab.</th><th class="n">Comuna</th><th class="n">Territ.</th></tr></thead><tbody>${filasMes}</tbody></table></div>
+     <div><h3>Cursos, de menor a mayor asistencia anual <span class="mut">(${nCrit} críticos · ${nMid} bajo meta)</span></h3>
+       <table><thead><tr><th>Curso</th><th>Grupo</th><th class="n">Matr.</th><th class="n">Anual</th><th class="n">Últ. mes</th><th class="n">Más bajo</th><th class="n">Aus./día</th><th>Estado</th></tr></thead><tbody>${filasCur}</tbody></table></div>
+   </div>
+   <p class="nt">Asistencia anual = Σ(asistencia promedio × días trabajados) ÷ Σ(matrícula × días trabajados), por mes. Fuente: boletines de asistencia SIGE; * marzo 2026 desde la base de asistencia diaria por estudiante (SIGE), agregada por curso. Semáforo: en meta ≥ ${PR.meta}% · bajo meta ${PR.meta-5}–${PR.meta}% · crítico &lt; ${PR.meta-5}%.${prExclTxt()?' Cálculo '+prExclTxt()+'.':''} Generado ${new Date().toLocaleDateString('es-CL')} · Estudios y Monitoreo, SLEP Petorca.</p>
+  </section>`;
+}
+function prFichas(rbds, portada){
+  const all=prDatos(true,'est').out.filter(o=>!o.jard&&o.pa!=null).sort((a,b)=>a.pa-b.pa), pos={}; all.forEach((o,i)=>pos[o.rbd]=[i+1,all.length]);
+  let cov='';
+  if(portada){ const sel=rbds.map(r=>all.find(o=>o.rbd===r)).filter(Boolean);
+    cov=`<section class="ficha"><div class="hd"><img src="${LOGO_L}" alt=""><div><div class="t1">Fichas de asistencia 2026</div><div class="t2">Selección para priorización · ${sel.length} establecimientos</div>
+      <div class="t3">${esc(M26[0].ll)} a ${esc(M26[M26.length-1].ll)} · meta ${PR.meta}%${prExclTxt()?' · '+prExclTxt():''}</div></div></div>
+      <table><thead><tr><th class="n">#</th><th>Establecimiento</th><th>Comuna</th><th class="n">Matr.</th><th class="n">Anual</th><th class="n">Últ. mes</th><th class="n">Tend.</th><th class="n">Aus./día</th><th>Estado</th></tr></thead><tbody>`+
+      sel.map((o,i)=>`<tr><td class="n">${i+1}</td><td>${esc(o.nombreFull)}</td><td>${esc(o.comuna)}</td><td class="n">${nf(o.mat)}</td><td class="n"><b>${pf(o.pa)}</b></td><td class="n">${pf(o.pu)}</td><td class="n">${o.dlt==null?'—':pp(o.dlt)}</td><td class="n">${o.aus==null?'—':o.aus.toFixed(1).replace('.',',')}</td><td><span class="sm s-${o.sem}">${{ok:'En meta',mid:'Bajo meta',bad:'Crítico',nd:'s/d'}[o.sem]}</span></td></tr>`).join('')+
+      `</tbody></table><p class="nt">Orden de la tabla de priorización al momento de generar. Una ficha por establecimiento en las páginas siguientes.</p></section>`; }
+  const body=cov+rbds.filter(r=>EST[r]).map(r=>prFichaHTML(r,pos[r])).join('');
+  const css=`@page{size:A4;margin:12mm 12mm 12mm}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1d1d;font-size:10.5px;margin:0}
+  .ficha{page-break-after:always;break-after:page} .ficha:last-child{page-break-after:auto;break-after:auto}
+  .hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #0b3d6b;padding-bottom:8px;margin-bottom:10px}
+  .hd img{height:40px} .hd>div{flex:1} .t1{font-size:11px;color:#0b3d6b;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .t2{font-size:17px;font-weight:700;margin:2px 0} .t3{color:#555}
+  .sem{border:2px solid;border-radius:8px;padding:6px 12px;font-weight:700;font-size:14px;text-align:center} .sem small{display:block;font-size:9px;font-weight:500;color:#666}
+  .ks{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:8px} .k{border:1px solid #ddd;border-radius:6px;padding:5px 7px}
+  .kl{font-size:8.5px;text-transform:uppercase;color:#666;letter-spacing:.3px} .kv{font-size:15px;font-weight:700;margin-top:1px} .kd{font-size:8.5px;color:#666}
+  h3{font-size:11px;margin:8px 0 4px;color:#0b3d6b} .mut{color:#777;font-weight:400}
+  .lg{font-size:9px;color:#555;margin:-2px 0 4px} .lg i{display:inline-block;width:10px;height:3px;margin:0 4px 2px 10px;vertical-align:middle}
+  .cols{display:grid;grid-template-columns:30% 1fr;gap:14px;align-items:start} .cols>div:last-child td:first-child{white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:9.5px} th,td{padding:2.5px 4px;border-bottom:1px solid #e6e6e6;text-align:left} th{color:#666;font-weight:600;font-size:8.5px;text-transform:uppercase}
+  .n{text-align:right} .sm{padding:1px 6px;border-radius:8px;font-size:8.5px;font-weight:700} .s-ok{background:#e3f4ea;color:#0a7a32} .s-mid{background:#fdf1d6;color:#8a5a00} .s-bad{background:#fbe5e1;color:#b03a2e} .s-nd{background:#eee;color:#666}
+  .nt{font-size:8.5px;color:#666;margin-top:8px;line-height:1.35} .adu{background:#f3f0fb;border-left:3px solid #7a62c9;padding:5px 8px;margin:4px 0 6px;font-size:9.5px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+  const nombre=rbds.length===1?`Ficha asistencia 2026 - ${rbds[0]} ${EST[rbds[0]].nombre}`:`Fichas asistencia 2026 - ${rbds.length} establecimientos`;
+  const w=window.open('','_blank');
+  if(!w){ alert('El navegador bloqueó la ventana de la ficha. Permite ventanas emergentes para este sitio e inténtalo de nuevo.'); return; }
+  w.document.open(); w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(nombre)}</title><style>${css}</style></head><body>${body}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`); w.document.close();
+}
+
+/* ---------- impacto de excluir educación de adultos ---------- */
+function prPaFiltro(f){ const ps=M26.map(x=>x.p), a=prAcum();
+  ROWS.filter(r=>!r.dup&&ps.includes(r.p)&&!PR.excl.has(String(r.rbd))&&f(r)).forEach(r=>prSuma(a,r.p,r.mat,r.asist,r.dias));
+  return a.den?100*a.num/a.den:null; }
+function prImpacto(){
+  const pU=M26[M26.length-1].p, adu=r=>r.grupo==='Adultos';
+  const con=prPaFiltro(()=>true), sin=prPaFiltro(r=>!adu(r));
+  const UU=ROWS.filter(r=>r.p===pU&&!r.dup&&!PR.excl.has(String(r.rbd)));
+  const matT=sum(UU,r=>r.mat), matA=sum(UU.filter(adu),r=>r.mat), paA=prPaFiltro(adu);
+  const ees=uniq(ROWS.filter(r=>adu(r)&&!PR.excl.has(String(r.rbd))).map(r=>r.rbd));
+  const com=uniq(ESTL.map(e=>e.comuna)).sort().map(c=>({c,con:prPaFiltro(r=>r.comuna===c),sin:prPaFiltro(r=>r.comuna===c&&!adu(r)),
+    tiene:ROWS.some(r=>r.comuna===c&&adu(r)&&!PR.excl.has(String(r.rbd)))}));
+  const sv=PR.sinAdu; PR.sinAdu=false; const A=prDatos(true,'est').out.filter(o=>!o.jard); PR.sinAdu=true; const B=prDatos(true,'est').out.filter(o=>!o.jard); PR.sinAdu=sv;
+  const cnt=(X,s)=>X.filter(o=>o.sem===s).length;
+  const est=ees.map(r=>{const a=A.find(o=>o.rbd===r), b=B.find(o=>o.rbd===r); return {r,a:a&&a.pa,b:b&&b.pa,sa:a&&a.sem,sb:b?b.sem:'fuera'};});
+  return {con,sin,matT,matA,paA,ees,com,critA:cnt(A,'bad'),critB:cnt(B,'bad'),midA:cnt(A,'mid'),midB:cnt(B,'mid'),est};
+}
+function prImpactoHTML(I){
+  const R1=v=>v==null?null:Math.round(v*10)/10, d=R1(I.sin)-R1(I.con), f=v=>pf(v), e=I.est.map(x=>{const n=EST[x.r]; return `<li><b>${esc(x.r+' - '+n.nombre)}</b>: ${x.sb==='fuera'?`solo educación de adultos (${f(x.a)}); <b>sale del análisis</b>`:`${f(x.a)} con adultos → ${f(x.b)} sin ellos (${pp(R1(x.b)-R1(x.a))} pp)${x.sa!==x.sb?` · cambia de <i>${{ok:'en meta',mid:'bajo meta',bad:'crítico'}[x.sa]}</i> a <i>${{ok:'en meta',mid:'bajo meta',bad:'crítico'}[x.sb]}</i>`:''}`}</li>`;}).join('');
+  const cm=I.com.filter(c=>c.tiene).map(c=>`${esc(c.c)} ${f(c.con)} → ${f(c.sin)} (${pp(R1(c.sin)-R1(c.con))} pp)`).join(' · ');
+  return `<details class="primp"${PR.impOpen?' open':''}><summary><b>Efecto de excluir educación de adultos:</b> asistencia anual del territorio ${f(I.con)} con adultos → <b>${f(I.sin)}</b> sin ellos (<b>${pp(d)} pp</b>) · ${nf(I.matA)} estudiantes de adultos (${pf(100*I.matA/I.matT)} de la matrícula), con ${f(I.paA)} de asistencia · críticos ${I.critA} → ${I.critB} <span class="prsub">(ver detalle)</span></summary>
+    <div class="primpb"><p><b>Por comuna</b> (solo las que tienen cursos de adultos): ${cm}.</p>
+    <p><b>Semáforo de establecimientos:</b> críticos ${I.critA} → ${I.critB} · bajo meta ${I.midA} → ${I.midB}.</p>
+    <p><b>Establecimientos con cursos de adultos (${I.ees.length}):</b></p><ul>${e}</ul>
+    <p class="prsub">La educación de adultos (CEA y modalidad 2x1 / niveles en liceos) tiene una asistencia estructuralmente más baja y otra lógica de jornada. Excluirla no cambia los datos: solo los deja fuera de los promedios, el semáforo y el orden. Usa la casilla «Excluir · Educación de adultos» para aplicar el cambio a toda la pestaña.</p></div></details>`;
 }
 
 /* =================== INIT =================== */
