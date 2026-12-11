@@ -665,6 +665,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
 		print-color-adjust: exact;
 		}
 	}
+.dsp-lead{font-size:15px;line-height:1.5;margin:0 0 10px}
+.dsp-t{width:100%;border-collapse:collapse;font-size:14px}
+.dsp-t th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--line);padding:6px 8px}
+.dsp-t td{border-bottom:1px solid var(--line);padding:7px 8px}
+.dsp-b{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.dsp-mut{color:var(--mut);font-size:13px}
+#p-desemp p{line-height:1.55}
 </style>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -1802,6 +1809,75 @@ function fillDotacion(rbd){
 }
 /* ===== fin Dotación ===== */
 
+
+// ── PESTAÑA DESEMPEÑO (ficha) ───────────────────────────────────────────────
+const DESEMP_SIMCE = {"1135":{"4b":[7,8,272.7,246.7]},"1136":{"4b":[9,11,252.2,235.7],"8b":[9,9,199.8,223.2]},"1140":{"4b":[0,5,null,null]},"1142":{"4b":[6,8,275.1,258.8],"8b":[8,11,213.3,224.9]},"1147":{"4b":[13,16,270.2,247.3],"8b":[8,9,248.9,240.6]},"1149":{"4b":[2,5,317.9,291.9],"8b":[12,16,242.9,249.5],"2m":[14,18,233.4,228.0]},"1152":{"4b":[9,12,303.1,282.1]},"1157":{"4b":[4,5,302.5,281.1]},"1173":{"4b":[9,13,306.4,313.1],"8b":[10,15,233.6,243.6]},"1174":{"4b":[10,11,243.5,243.1],"8b":[7,11,227.8,248.6]},"1176":{"4b":[0,1,null,null]},"1125":{"4b":[11,20,257.6,232.7],"8b":[9,17,236.3,269.9]},"1132":{"4b":[19,22,283.8,267.5],"8b":[11,13,225.6,222.9]},"1161":{"4b":[12,14,249.0,260.0],"8b":[19,22,242.3,248.5]},"1170":{"4b":[18,21,245.0,226.2],"8b":[10,13,237.4,235.3]},"1192":{"4b":[33,37,273.3,262.7],"8b":[26,30,200.3,228.4]},"11199":{"4b":[28,35,275.4,248.3],"8b":[50,72,237.0,240.9],"2m":[52,66,240.1,262.9]},"40242":{"4b":[21,26,280.5,231.5],"8b":[30,31,247.9,234.6]},"1122":{"4b":[28,38,246.8,224.1],"8b":[34,36,215.3,240.2]},"1168":{"4b":[36,41,244.3,222.8],"8b":[40,48,202.6,218.2]},"14479":{"4b":[26,38,251.2,230.5],"8b":[50,59,227.5,254.8]},"1129":{"4b":[0,1,null,null]},"1130":{"4b":[2,2,255.9,225.6]},"1131":{"4b":[0,2,null,null]},"1133":{"4b":[12,16,240.0,214.7]},"1134":{"4b":[4,5,284.3,207.4]},"1137":{"4b":[0,1,null,null]},"1139":{"4b":[0,4,null,null]},"1143":{"4b":[8,9,266.0,244.2]},"1144":{"4b":[8,10,233.9,200.4]},"1145":{"4b":[3,5,296.7,233.9],"8b":[3,4,225.7,223.0]},"1150":{"4b":[2,3,301.6,221.6]},"1151":{},"1153":{"4b":[0,1,null,null]},"1156":{"4b":[3,5,291.3,243.1],"8b":[5,6,215.7,231.9]},"1158":{"4b":[0,1,null,null]},"1160":{},"1171":{"4b":[2,3,243.4,236.2]},"1181":{"4b":[0,1,null,null]},"1182":{"4b":[3,5,286.4,234.6]},"11206":{"4b":[0,2,null,null]},"12299":{},"1123":{"4b":[49,70,259.8,250.0],"8b":[60,73,219.1,240.6],"2m":[46,71,218.0,208.6]},"1128":{"4b":[29,34,284.8,268.2],"8b":[24,30,227.1,241.0]},"1148":{"4b":[13,15,262.9,241.9],"8b":[36,42,218.8,228.8],"2m":[46,53,234.6,236.8]},"1178":{"4b":[21,24,306.1,272.5],"8b":[10,11,219.9,260.6]},"1180":{"4b":[15,24,298.6,268.3],"8b":[24,27,209.3,250.8]},"1191":{"4b":[35,40,257.9,256.9],"8b":[31,40,180.3,215.5]},"1121":{"2m":[95,155,233.5,225.0]},"1167":{"2m":[84,118,213.2,220.4]},"12336":{"2m":[106,117,250.5,253.0]},"40099":{"2m":[33,56,209.3,219.6]}};
+const DSP_COL = {'Alto':'#15803d','Medio':'#1d4ed8','Medio bajo':'#b45309','Sin Categoría':'#64748b','No aplica':'#94a3b8'};
+const DSP_RANK = {'Alto':3,'Medio':2,'Medio bajo':1};
+function dspBadge(c){ c=c||'No aplica'; return `<span class="dsp-b" style="--c:${DSP_COL[c]||'#94a3b8'}">${esc(c)}</span>`; }
+function dspCambio(t){
+  const m={'Subió':['▲ Subió','#15803d'],'Se mantuvo':['= Se mantuvo','#1d4ed8'],'Bajó':['▼ Bajó','#b91c1c'],
+    'Categorizado 2019, sin categoría 2026':['Quedó sin categoría','#b45309'],'Sin categoría en ambos años':['Sin categoría en ambos años','#64748b']};
+  const x=m[t]; return x?`<b style="color:${x[1]}">${x[0]}</b>`:'<span class="dsp-mut">—</span>';
+}
+function dspCount(k,v){ return EE.filter(x=>x[k]===v).length; }
+function dspNum(v,d){ return (v==null||v==='')?'—':Number(v).toFixed(d||0).replace('.',','); }
+function fillDesemp(e){
+  const el=document.getElementById('p-desemp'); if(!el) return;
+  const niveles=[['Educación básica','cat_bas_2019','cat_bas_2026','var_bas'],['Educación media','cat_med_2019','cat_med_2026','var_med']]
+    .filter(n=>(e[n[1]]&&e[n[1]]!=='No aplica')||(e[n[2]]&&e[n[2]]!=='No aplica'));
+  const nombre=`${e.rbd} - ${e.nombre}`;
+  let h='<div class="sect"><h3>🏅 Categoría de Desempeño 2026</h3>';
+  if(!niveles.length){
+    h+=`<p class="empty">${esc(nombre)} no forma parte del universo que categoriza la Agencia de Calidad (por ejemplo, jardines infantiles, escuelas especiales o educación de adultos).</p></div>`;
+    el.innerHTML=h; return;
+  }
+  // frase de síntesis
+  const fr=niveles.map(n=>{
+    const a=e[n[1]], b=e[n[2]], t=e[n[3]], lv=n[0].replace('Educación ','');
+    if(b==='Sin Categoría' && DSP_RANK[a]) return `en ${lv} quedó sin categoría en 2026 (en 2019 era ${a})`;
+    if(b==='Sin Categoría') return `en ${lv} no tiene categoría en 2019 ni en 2026`;
+    if(t==='Subió') return `en ${lv} obtuvo <b>${b}</b>, sube desde ${a}`;
+    if(t==='Bajó') return `en ${lv} obtuvo <b>${b}</b>, baja desde ${a}`;
+    return `en ${lv} obtuvo <b>${b}</b>, igual que en 2019`;
+  });
+  h+=`<p class="dsp-lead">Según la Agencia de Calidad de la Educación, ${esc(e.nombre)} ${fr.join('; ')}.</p>`;
+  h+='<table class="dsp-t"><thead><tr><th>Nivel</th><th>2019</th><th>2026</th><th>Cambio</th></tr></thead><tbody>';
+  niveles.forEach(n=>{ h+=`<tr><td>${n[0]}</td><td>${dspBadge(e[n[1]])}</td><td>${dspBadge(e[n[2]])}</td><td>${dspCambio(e[n[3]])}</td></tr>`; });
+  h+='</tbody></table>';
+  // contexto territorial
+  const ctx=niveles.filter(n=>DSP_RANK[e[n[2]]]).map(n=>{
+    const tot=EE.filter(x=>DSP_RANK[x[n[2]]]).length, igual=dspCount(n[2],e[n[2]]);
+    return `${n[0]}: ${igual} de ${tot} establecimientos categorizados del SLEP están en ${e[n[2]]}`;
+  });
+  if(ctx.length) h+=`<p class="dsp-mut" style="margin-top:8px">${ctx.map(esc).join(' · ')}.</p>`;
+  h+='</div>';
+
+  // sin categoría
+  if(niveles.some(n=>e[n[2]]==='Sin Categoría')){
+    h+=`<div class="sect"><h3>ℹ️ ¿Por qué no tiene categoría?</h3><p>Según la metodología de la Agencia, los establecimientos con <b>menos de 30 estudiantes evaluados</b> quedan sin categoría. Es lo habitual en escuelas pequeñas y rurales, y no es un juicio sobre su desempeño. La categoría 2026 se calculó con Simce 2023, 2024 y 2025; el motivo exacto de cada caso se confirma en la base de la Agencia.</p></div>`;
+  }
+
+  // SIMCE 2025
+  const sm=DESEMP_SIMCE[String(e.rbd)]||{};
+  const gs=[['4b','4° básico'],['8b','8° básico'],['2m','2° medio']].filter(g=>sm[g[0]]);
+  h+='<div class="sect"><h3>🏆 Simce 2025 (referencia)</h3>';
+  if(!gs.length){ h+='<p class="empty">Sin resultados Simce 2025 registrados para este establecimiento.</p>'; }
+  else {
+    h+='<table class="dsp-t"><thead><tr><th>Curso</th><th>Con puntaje / evaluados</th><th>Lectura</th><th>Matemática</th></tr></thead><tbody>';
+    gs.forEach(g=>{ const x=sm[g[0]]; h+=`<tr><td>${g[1]}</td><td>${dspNum(x[0])} / ${dspNum(x[1])}</td><td>${dspNum(x[2])}</td><td>${dspNum(x[3])}</td></tr>`; });
+    h+='</tbody></table><p class="dsp-mut" style="margin-top:6px">Con pocos estudiantes por curso, uno o dos casos mueven mucho el promedio. El detalle por nivel de aprendizaje está en el visor SIMCE.</p>';
+  }
+  h+='</div>';
+
+  // cómo se calcula
+  h+=`<div class="sect"><h3>📘 Cómo se calcula y qué implica</h3>
+  <p>La Agencia de Calidad de la Educación clasifica por separado la educación básica y la media (Ley 20.529 y Decreto Supremo 17 de 2014). Combina un índice de resultados (67% Estándares de Aprendizaje; 33% puntaje y tendencia Simce junto con los indicadores de desarrollo personal y social) y lo ajusta por el contexto de los estudiantes, como vulnerabilidad, escolaridad de la madre y ruralidad. La categoría indica qué tan lejos están los resultados de lo esperado para ese contexto.</p>
+  <p><b>Alto:</b> puede integrar el registro de asesoría técnica educativa (RATE). <b>Medio:</b> resultados similares a lo esperado. <b>Medio bajo:</b> visita de la Agencia cada cuatro años y apoyo técnico-pedagógico prioritario del Ministerio. <b>Insuficiente:</b> visita cada dos años y aviso a las familias.</p>
+  <p class="dsp-mut">Por la pandemia, la categoría 2020 repitió la de 2019 y la clasificación se suspendió en 2021 y 2022. La Categoría 2026 es la primera con datos nuevos desde 2019. Análisis territorial completo en el <a href="visor-simce.html" target="_blank">visor SIMCE ↗</a>.</p></div>`;
+  el.innerHTML=h;
+}
+
 function openFicha(rbd){
   const e = EE.find(x=>x.rbd===rbd); if(!e)return;
   state.sel=rbd; render();
@@ -1908,7 +1984,7 @@ function openFicha(rbd){
       <div class="tab" data-p="equipo">Equipo directivo</div>
       <div class="tab" data-p="niveles">Niveles y cursos</div>
       <div class="tab" data-p="dotacion">👥 Dotación</div>
-      <div class="tab" data-p="pme">📈 PME</div><div class="tab" data-p="sae">🎒 SAE 2027</div>
+      <div class="tab" data-p="pme">📈 PME</div><div class="tab" data-p="sae">🎒 SAE 2027</div><div class="tab" data-p="desemp">🏅 Desempeño</div>
     </div>
     <div class="panel on" id="p-general">${general}</div>
     <div class="panel" id="p-contrapartes">${contrapartes}</div>
@@ -1916,6 +1992,7 @@ function openFicha(rbd){
     <div class="panel" id="p-niveles"><div class="sect"><h3>🎓 Niveles y cursos</h3><p class="empty">Cargando…</p></div></div>
     <div class="panel" id="p-dotacion"><div class="sect"><h3>👥 Dotación</h3><p class="empty">Cargando…</p></div></div>
     <div class="panel" id="p-sae"><div class="sect"><h3>🎒 Postulación SAE 2027</h3><p class="empty">Cargando…</p></div></div><div class="panel" id="p-pme"><div class="sect"><h3>📈 Plan de Mejoramiento Educativo</h3><p class="empty">Cargando…</p></div></div>
+    <div class="panel" id="p-desemp"></div>
     <div class="faccion">
       <button class="btn pri" data-tip="Abre el diálogo de impresión para guardar la ficha como PDF o imprimirla en una hoja." onclick="window.print()">🖨 Imprimir ficha (one-pager)</button>
       <button class="btn" id="copyresumen" data-tip="Copia una ficha corta con los datos institucionales principales: identificación, contacto de dirección y contrapartes SLEP. No copia todos los campos de la ficha.">📋 Copiar datos base</button>
@@ -1927,7 +2004,7 @@ function openFicha(rbd){
   });
   fillNiveles(e.rbd,e);
   fillDotacion(e.rbd);
-  fillPme(e.rbd); fillPmeDetalle(e.rbd); fillSae27(e.rbd);
+  fillPme(e.rbd); fillPmeDetalle(e.rbd); fillSae27(e.rbd); fillDesemp(e);
   $('#ficha').querySelectorAll('.copy').forEach(b=>b.onclick=ev=>{ev.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy);b.textContent='✓';setTimeout(()=>b.textContent='copiar',1200);});
   $('#copyresumen').onclick=()=>{
     const mv = has(e.mat_jun26)? `${e.mat_jun26} (neta jun-2026)` : (e.mat_2026||'—');
